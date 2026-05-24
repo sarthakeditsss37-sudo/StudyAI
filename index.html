@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+    <title>StudyFlow AI</title>
+
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <style>
+        .page{
+            display:none;
+        }
+
+        .page.active{
+            display:block;
+        }
+
+        .nav-btn.active{
+            border-bottom:3px solid #4f46e5;
+            color:#4f46e5;
+        }
+
+        .flashcard{
+            perspective:1000px;
+        }
+
+        .flash-inner{
+            position:relative;
+            width:100%;
+            height:100%;
+            transition:transform 0.6s;
+            transform-style:preserve-3d;
+        }
+
+        .flashcard.flipped .flash-inner{
+            transform:rotateY(180deg);
+        }
+
+        .flash-front,
+        .flash-back{
+            position:absolute;
+            width:100%;
+            height:100%;
+            backface-visibility:hidden;
+            display:flex;
+            justify-content:center;
+            align-items:center;
+            padding:20px;
+            border-radius:20px;
+        }
+
+        .flash-back{
+            transform:rotateY(180deg);
+        }
+    </style>
+</head>
+
+<body class="bg-gray-100 min-h-screen">
+
+    <!-- Navbar -->
+    <nav class="bg-white shadow-md p-4 flex justify-center gap-6 sticky top-0 z-50">
+        <button onclick="showPage(event,'notes-page')" class="nav-btn active font-bold py-2 px-2">
+            Notes
+        </button>
+
+        <button onclick="showPage(event,'flash-page')" class="nav-btn font-bold py-2 px-2">
+            Flashcards
+        </button>
+
+        <button onclick="showPage(event,'quiz-page')" class="nav-btn font-bold py-2 px-2">
+            Quiz
+        </button>
+
+        <button onclick="showPage(event,'progress-page')" class="nav-btn font-bold py-2 px-2">
+            Progress
+        </button>
+    </nav>
+
+    <main class="max-w-3xl mx-auto p-6">
+
+        <!-- NOTES PAGE -->
+        <div id="notes-page" class="page active">
+
+            <h1 class="text-3xl font-bold mb-6 text-indigo-600">
+                AI Notes Generator
+            </h1>
+
+            <input
+                id="topicInput"
+                type="text"
+                placeholder="Enter chapter/topic name..."
+                class="w-full p-4 border rounded-xl mb-4"
+            >
+
+            <button
+                onclick="generateNotes()"
+                class="w-full bg-indigo-600 hover:bg-indigo-700 text-white py-3 rounded-xl font-bold"
+            >
+                Generate Notes
+            </button>
+
+            <div
+                id="notesOutput"
+                class="mt-6 bg-white p-6 rounded-2xl shadow-md hidden"
+            ></div>
+
+        </div>
+
+        <!-- FLASHCARDS PAGE -->
+        <div id="flash-page" class="page">
+
+            <h1 class="text-3xl font-bold mb-6 text-indigo-600">
+                Flashcards
+            </h1>
+
+            <input
+                id="flashTopic"
+                type="text"
+                placeholder="Enter chapter/topic..."
+                class="w-full p-4 border rounded-xl mb-4"
+            >
+
+            <button
+                onclick="generateFlashcards()"
+                class="w-full bg-indigo-600 hover:bg-indigo-700 text-white py-3 rounded-xl font-bold"
+            >
+                Generate Flashcards
+            </button>
+
+            <div
+                id="flashcard"
+                class="flashcard mt-8 h-64 hidden cursor-pointer"
+                onclick="flipCard()"
+            >
+                <div class="flash-inner">
+
+                    <div class="flash-front bg-indigo-600 text-white text-xl font-bold shadow-lg">
+                        <span id="flashQuestion"></span>
+                    </div>
+
+                    <div class="flash-back bg-green-500 text-white text-xl font-bold shadow-lg">
+                        <span id="flashAnswer"></span>
+                    </div>
+
+                </div>
+            </div>
+
+        </div>
+
+        <!-- QUIZ PAGE -->
+        <div id="quiz-page" class="page">
+
+            <h1 class="text-3xl font-bold mb-6 text-indigo-600">
+                Topic Quiz
+            </h1>
+
+            <input
+                id="quizTopic"
+                type="text"
+                placeholder="Enter topic..."
+                class="w-full p-4 border rounded-xl mb-4"
+            >
+
+            <button
+                onclick="generateQuiz()"
+                class="w-full bg-indigo-600 hover:bg-indigo-700 text-white py-3 rounded-xl font-bold"
+            >
+                Start Quiz
+            </button>
+
+            <div
+                id="quizContainer"
+                class="hidden mt-6 bg-white p-6 rounded-2xl shadow-md"
+            >
+                <h2 id="quizQuestion" class="text-xl font-bold mb-4"></h2>
+
+                <div id="quizOptions" class="space-y-3"></div>
+            </div>
+
+        </div>
+
+        <!-- PROGRESS PAGE -->
+        <div id="progress-page" class="page">
+
+            <h1 class="text-3xl font-bold mb-6 text-indigo-600">
+                Study Progress
+            </h1>
+
+            <div class="bg-white p-6 rounded-2xl shadow-md">
+
+                <p class="font-bold mb-2">
+                    Quiz Performance
+                </p>
+
+                <div class="w-full bg-gray-300 rounded-full h-6 overflow-hidden">
+                    <div
+                        id="progressBar"
+                        class="bg-green-500 h-6 w-0 transition-all duration-500"
+                    ></div>
+                </div>
+
+                <p id="progressText" class="mt-4 text-lg font-bold">
+                    0% Completed
+                </p>
+
+            </div>
+
+        </div>
+
+    </main>
+
+    <script>
+
+        // PAGE NAVIGATION
+        function showPage(event, pageId){
+
+            document.querySelectorAll('.page').forEach(page=>{
+                page.classList.remove('active');
+            });
+
+            document.querySelectorAll('.nav-btn').forEach(btn=>{
+                btn.classList.remove('active');
+            });
+
+            document.getElementById(pageId).classList.add('active');
+
+            event.currentTarget.classList.add('active');
+        }
+
+        // NOTES GENERATOR
+        function generateNotes(){
+
+            const topic = document.getElementById("topicInput").value.trim();
+
+            const notesOutput = document.getElementById("notesOutput");
+
+            if(topic === ""){
+                alert("Please enter a topic");
+                return;
+            }
+
+            let notes = `
+                <h2 class="text-2xl font-bold mb-4">${topic}</h2>
+
+                <ul class="list-disc pl-6 space-y-3 text-gray-700">
+                    <li>${topic} is an important concept to understand.</li>
+                    <li>Study the core fundamentals carefully.</li>
+                    <li>Practice important questions regularly.</li>
+                    <li>Revise definitions and formulas daily.</li>
+                    <li>Create short revision notes before exams.</li>
+                </ul>
+            `;
+
+            notesOutput.innerHTML = notes;
+            notesOutput.classList.remove("hidden");
+        }
+
+        // FLASHCARDS
+        const flashcards = [
+            {
+                q:"What is HTML?",
+                a:"HTML is used to structure webpages."
+            },
+            {
+                q:"What is CSS?",
+                a:"CSS is used for styling webpages."
+            },
+            {
+                q:"What is JavaScript?",
+                a:"JavaScript adds interactivity to websites."
+            }
+        ];
+
+        let currentCard = 0;
+
+        function generateFlashcards(){
+
+            const topic = document.getElementById("flashTopic").value.trim();
+
+            if(topic === ""){
+                alert("Enter a topic");
+                return;
+            }
+
+            document.getElementById("flashcard").classList.remove("hidden");
+
+            currentCard = 0;
+
+            document.getElementById("flashQuestion").innerText =
+                topic + ": " + flashcards[currentCard].q;
+
+            document.getElementById("flashAnswer").innerText =
+                flashcards[currentCard].a;
+        }
+
+        function flipCard(){
+
+            document.getElementById("flashcard").classList.toggle("flipped");
+        }
+
+        // QUIZ
+        let score = 0;
+        let total = 1;
+
+        function generateQuiz(){
+
+            const topic = document.getElementById("quizTopic").value.trim();
+
+            if(topic === ""){
+                alert("Enter a topic");
+                return;
+            }
+
+            document.getElementById("quizContainer").classList.remove("hidden");
+
+            document.getElementById("quizQuestion").innerText =
+                "Which language is used to style webpages?";
+
+            const options = `
+                <button onclick="checkAnswer(true)"
+                    class="w-full p-4 border rounded-xl hover:bg-green-100">
+                    CSS
+                </button>
+
+                <button onclick="checkAnswer(false)"
+                    class="w-full p-4 border rounded-xl hover:bg-red-100">
+                    Python
+                </button>
+            `;
+
+            document.getElementById("quizOptions").innerHTML = options;
+        }
+
+        function checkAnswer(correct){
+
+            if(correct){
+                alert("Correct 🎉");
+                score = 100;
+            } else {
+                alert("Wrong ❌");
+                score = 40;
+            }
+
+            updateProgress();
+        }
+
+        // PROGRESS
+        function updateProgress(){
+
+            document.getElementById("progressBar").style.width =
+                score + "%";
+
+            document.getElementById("progressText").innerText =
+                score + "% Completed";
+        }
+
+    </script>
+
+</body>
+</html>
